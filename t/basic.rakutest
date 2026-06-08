@@ -1,0 +1,8 @@
+use v6.d;
+
+use	lib	'lib';
+
+use LifeCalendar;
+use Test;
+
+done-testing;

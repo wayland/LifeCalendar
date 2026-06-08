@@ -1,0 +1,57 @@
+#!/usr/bin/env raku
+use v6.d;
+
+use lib 'lib';
+
+use LifeCalendar;
+use	LCDate;
+
+# Drawn from https://github.com/eriknyquist/generate_life_calendar/blob/master/generate_life_calendar.py
+# 2024/06/08
+
+my	Str	$document-name = "life_calendar.pdf";
+my	$default-title = "LIFE CALENDAR";
+my	$min-age = 80;
+my	$max-age = 100;
+
+
+sub MAIN(
+		Str :$date,
+		Str :$filename = $document-name,
+		Str :$title = $default-title,
+		Str :$sidebar-text,
+		Str :$subtitle-text,
+		Int :$age where { $_ ~~ $min-age..$max-age } = 100,
+		Str :$darken-until-date = 'today'
+		 ) {
+	my $doc_name = "{$filename.split('.')[0]}.pdf";
+
+	$date or die "Error: Please use --date!";
+
+	my LCDate	$date-obj = LCDate.new(from => $date);
+	say $date-obj;
+
+	my LifeCalendar $cal = LifeCalendar.new();
+
+	my LCDate $darken-until-date-obj = LCDate.new(from => $darken-until-date);
+
+#	try {
+		$cal.generate-calendar(
+			$date-obj,
+			$title,
+			$age,
+			$doc_name,
+			$darken-until-date-obj,
+			:$sidebar-text,
+			:$subtitle-text
+		);
+#		CATCH {
+#			default {
+#				say "Error: $_";
+#				return;
+#			}
+#		}
+#	}
+
+	say "Created $document-name";
+}

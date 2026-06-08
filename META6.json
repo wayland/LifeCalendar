@@ -1,0 +1,24 @@
+{
+  "name": "LifeCalendar",
+  "description": "Write me!",
+  "version": "0.1",
+  "perl": "6.*",
+  "authors": [
+    "Write me!"
+  ],
+  "auth": "Write me!",
+  "depends": [
+	"Cairo",
+	"DateTime::Grammar",
+	"DateTime::Math",
+	"Date::Names"
+  ],
+  "build-depends": [],
+  "test-depends": [],
+  "provides": {
+    "LifeCalendar": "lib/LifeCalendar.rakumod"
+  },
+  "resources": [],
+  "license": "Write me!",
+  "source-url": "Write me!"
+}
