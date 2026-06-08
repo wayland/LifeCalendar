@@ -1,4 +1,5 @@
 #!/usr/bin/env raku
+
 use v6.d;
 
 use lib 'lib';
@@ -14,22 +15,27 @@ my	$default-title = "LIFE CALENDAR";
 my	$min-age = 80;
 my	$max-age = 100;
 
+my	Real	$default-life-expectancy = 81.1; # Life expectancy for males in Australia in 2024
+my	Real	$default-stddev = 8; # Standard deviation of life expectancy in Australia
+
+
 
 sub MAIN(
-		Str :$date,
-		Str :$filename = $document-name,
-		Str :$title = $default-title,
-		Str :$sidebar-text,
-		Str :$subtitle-text,
-		Int :$age where { $_ ~~ $min-age..$max-age } = 100,
-		Str :$darken-until-date = 'today'
-		 ) {
+	Str :$date,
+	Str :$filename = $document-name,
+	Str :$title = $default-title,
+	Str :$sidebar-text,
+	Str :$subtitle-text,
+	Int :$age where { $_ ~~ $min-age..$max-age } = 100,
+	Str :$darken-until-date = 'today',
+	Real :$life-expectancy = $default-life-expectancy,
+	Real :$stddev = $default-stddev,
+) {
 	my $doc_name = "{$filename.split('.')[0]}.pdf";
 
 	$date or die "Error: Please use --date!";
 
 	my LCDate	$date-obj = LCDate.new(from => $date);
-	say $date-obj;
 
 	my LifeCalendar $cal = LifeCalendar.new();
 
@@ -43,7 +49,9 @@ sub MAIN(
 			$doc_name,
 			$darken-until-date-obj,
 			:$sidebar-text,
-			:$subtitle-text
+			:$subtitle-text,
+			:$life-expectancy,
+			:$stddev,
 		);
 #		CATCH {
 #			default {

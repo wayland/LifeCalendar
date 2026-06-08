@@ -50,7 +50,7 @@ class	LCDate {
 	}
 
 	method	clone() {
-		say "Cloning" ~ $!date;
+#		say "Cloning" ~ $!date;
 		my $new = self.new(from => $!date);
 
 		return $new;
@@ -68,7 +68,7 @@ class	LCDate {
 	method week-start() {
 		my $date = self.clone;
 		while $date.day-of-week != $!week-start-day {
-			say "cmp {$date.day-of-week} ## {$!week-start-day}";
+#			say "cmp {$date.day-of-week} ## {$!week-start-day}";
 			$date -= Duration.new(to-seconds(1, 'd'));
 		}
 		return $date;

@@ -8,10 +8,19 @@ class	KeyItem {
 	has	Str	$.slug is built;
 	has	Str	$.description is built;
 
-	has	Num	@!fill is built;
+	has	Num	@!fill   = @((1e0, 1e0, 1e0));
+	has	Num	@!border = @((0e0, 0e0, 0e0));
 	has		$!context is built;
 
 	has Int $!box-line-width = 3;
+
+	submethod TWEAK(
+		:@fill,
+		:@border,
+	) {
+		@fill and @!fill = @fill;
+		@border and @!border = @border;
+	}
 
 	=begin pod
 	=head3 method draw-square
@@ -35,7 +44,7 @@ class	KeyItem {
 	}
 
 	method draw-key(Num $pos-x is copy, Num $pos-y, $box-size) {
-		self.draw-square($pos-x, $pos-y, $box-size, (0,0,0));
+		self.draw-square($pos-x, $pos-y, $box-size, @!border);
 		$pos-x += $box-size + ($box-size / 2);
 
 		$!context.rgb(0, 0, 0);
@@ -43,7 +52,6 @@ class	KeyItem {
 		$!context.move_to($pos-x, $pos-y + ($box-size / 2) + ($h / 2));
 		$!context.show_text($.description);
 
-		#return $pos-x + $w + ($box-size * 2);
 		return $pos-y + $h + ($box-size * 2);
 	}
 
@@ -94,15 +102,15 @@ class	LayoutBox {
 		$bottom.defined or $bottom = $top;
 		$right.defined  or $right  = $left;
 
- 		$.x = $source.x + $left;
+		$.x = $source.x + $left;
 		$.y = $source.y + $top;
 		$.width = $source.width - ($left + $right);
 		$.height = $source.height - ($top + $bottom);
 
 		say "{self.slug} from {$source.slug}";
-		for [$source, self] {
-			printf "Item: %d, %d; %d, %d\n", .x, .y, .width, .height;
-		}
+#		for [$source, self] {
+#			printf "Item: %d, %d; %d, %d\n", .x, .y, .width, .height;
+#		}
 	}
 
 	method show-border($r, $g, $b) {
@@ -115,10 +123,10 @@ class	LayoutBox {
 		$!context.rectangle($.x, $.y, $.width, $.height);
 		$!context.stroke(preserve => True);
 
-		given self {
-			printf "Item: %d, %d; %d, %d\n", .x, .y, .width, .height;
-			print "In $r, $g, $b";
-		}
+#		given self {
+#			printf "Item: %d, %d; %d, %d\n", .x, .y, .width, .height;
+#			print "In $r, $g, $b";
+#		}
 	}
 }
 
@@ -150,8 +158,12 @@ class	LifeCalendar {
 	has Int $!arrow-head-length = 36;
 	has Int $!arrow-head-width = 8;
 
-	has		%chart-key;
+	has		%chart-key-index;
+	has		@chart-key;
 	has		%layout-boxes;
+
+	has Real $!life-expectancy;
+	has Real $!stddev;
 
 	method generate-calendar(
 		LCDate $birthdate,
@@ -160,10 +172,15 @@ class	LifeCalendar {
 		Str $filename,
 		LCDate $darken-until-date,
 		Str :$sidebar-text,
-		Str :$subtitle-text
+		Str :$subtitle-text,
+		Real :$life-expectancy,
+		Real :$stddev,
 	) {
 		$title.chars < $!max-title-size or die "Title can't be longer than {$!max-title-size} characters";
 		($age < $!min-age or $age > $!max-age) and die "Invalid age, must be between {$!min-age} and {$!max-age}";
+
+		$!life-expectancy = $life-expectancy;
+		$!stddev = $stddev;
 
 		my @layout-boxes = @(
 			LayoutBox.new(
@@ -207,33 +224,58 @@ class	LifeCalendar {
 			width => $working.width - $divider,
 		);
 
-		%!chart-key = %(
-			'birthday' => KeyItem.new(
+		@!chart-key = @(
+			KeyItem.new(
 				slug => 'birthday',
 				description => 'Week of your birthday',
 				fill => @(0.5e0, 0.5e0, 0.5e0),
 				context => $!context,
 			),
-			'newyear' => KeyItem.new(
+			KeyItem.new(
 				slug => 'newyear',
 				description => 'First week of the new year',
 				fill => @(0.8e0, 0.8e0, 0.8e0),
 				context => $!context,
 			),
-			past => KeyItem.new(
+			KeyItem.new(
 				slug => 'past',
 				description => 'Weeks in the past',
 				fill => @(-0.4e0, -0.4e0, -0.4e0),
 				context => $!context,
 			),
-			future => KeyItem.new(
+			KeyItem.new(
 				slug => 'future',
 				description => "Weeks in the future",
 				fill => @((1e0, 1e0, 1e0)),
 				context => $!context,
 			),
+			"Std Deviations (Avg Lifespan)",
+			KeyItem.new(
+				slug => 'stddevbelow',
+				description => "1 below",
+				border => @((0.75e0, 0.75e0, 0e0)),	# Yellow
+				context => $!context,
+			),
+			KeyItem.new(
+				slug => 'stddevabove',
+				description => "1 above",
+				border => @((1e0, 0.5e0, 0e0)),		# Orange
+				context => $!context,
+			),
+			KeyItem.new(
+				slug => 'overstddevabove',
+				description => "Over 1 above",
+				border => @((1e0, 0e0, 0e0)),		# Red
+				context => $!context,
+			),
 		);
-
+		%!chart-key-index = @!chart-key.map: {
+			given $_ {
+				when KeyItem {
+					$_.slug => $_
+				}
+			}
+		};
 
 		# Fill background with white
 		#%!layout-boxes<page>.fill();
@@ -262,7 +304,7 @@ class	LifeCalendar {
 
 		my $date = $birthdate.week-start();
 
-		say "bd {$birthdate.raku} ws {$date.raku}";
+#		say "bd {$birthdate.raku} ws {$date.raku}";
 
 		# Draw 52x90 grid of squares
 		my $x-margin = self.draw-grid($date, $birthdate, $age, $darken-until-date);
@@ -321,8 +363,18 @@ class	LifeCalendar {
 		my Num $pos-y = $left-box.y.Num;
 
 		# Draw key
-		for %chart-key.values -> $key-item {
-			$pos-y = $key-item.draw-key($pos-x, $pos-y, $box-size);
+		for @chart-key -> $key-item {
+			given $key-item {
+				when Str {
+					my ($w, $h) = self.text-size($key-item);
+					$!context.move_to($pos-x, $pos-y + ($box-size / 2) + ($h / 2));
+					$!context.show_text($key-item);
+					$pos-y += $h + ($box-size * 2);
+				}
+				default {
+					$pos-y = $key-item.draw-key($pos-x, $pos-y, $box-size);
+				}
+			}
 		}
 
 		### Draw grid and axes
@@ -366,16 +418,14 @@ class	LifeCalendar {
 
 			# Draw the row boxes
 			my @border;
-			my $life-expenctancy = 81.1; # Life expectancy for males in Australia in 2024
-			my $stddev = 8; # Standard deviation of life expectancy in Australia
 			given True {
-				when $i > ($life-expenctancy + $stddev) {
+				when $i > ($!life-expectancy + $!stddev) {
 					@border = @(1,0,0); # Red
 				}
-				when $i > $life-expenctancy {
+				when $i > $!life-expectancy {
 					@border = @(1,0.5,0); # Orange
 				}
-				when $i > ($life-expenctancy - $stddev) {
+				when $i > ($!life-expectancy - $!stddev) {
 					@border = @(0.75,0.75,0); # Yellow
 				}
 				default {
@@ -431,7 +481,7 @@ class	LifeCalendar {
 					$key-slug = 'future';
 				}
 			}
-			my $key-item = %!chart-key{$key-slug};
+			my $key-item = %!chart-key-index{$key-slug};
 			$key-item.draw-square($pos-x, $pos-y, $box-size, @border);
 
 			$pos-x += $box-size + $!box-margin;
